@@ -4,24 +4,38 @@ A reusable process definition for building software with Claude. It turns a roug
 fully planned, implemented, reviewed, tested, documented, and deployable application, through
 a fixed set of specialized agents and a controlled phase lifecycle with approval gates.
 
-This repository holds the **process layer**: the master instruction, the studio-wide
-standards, and the per-project document templates. It does not contain project code or the
-Claude agent/skill definitions themselves. See [What lives outside this repo](#what-lives-outside-this-repo)
-for where those live and why.
+## Install
+
+```bash
+git clone https://github.com/ak0f/akif-s-agent.git
+cd akif-s-agent
+./install.sh          # or: .\install.ps1 on Windows PowerShell
+```
+
+Pass `--dry-run` (`-DryRun`) first to see what it would write. Full instructions, including
+how to make the rules apply without typing a command: [`INSTALL.md`](INSTALL.md).
 
 ## Contents of this repository
 
 ```
-ak0f-website-workflow/
-  prompt.md      Master build instruction. The full specification of the workflow: agent
+akif-s-agent/
+  prompt.md       Master build instruction. The full specification of the workflow: agent
                   roles, the 9-phase project lifecycle, approval gates, self-healing
                   routing, and the quality bar. Read this first if you are changing how
                   the workflow itself works.
   README.md       This file.
+  INSTALL.md      Setup, configuration, and verification.
   COMMANDS.md     Reference for every slash command: what each one runs, what it skips,
                   when to use it, and how to choose between them.
   standards/      Studio-wide rules every agent and project must follow.
   templates/      Per-project document templates and the state.json schema.
+  claude/         The runnable layer, copied into ~/.claude by the installer:
+                    skills/ak0f-orchestrator/   the entry point
+                    skills/ak0f/                13 procedure skills
+                    agents/                     12 specialist agents
+                    commands/                   10 slash commands
+  install.sh      Installer (bash).
+  install.ps1     Installer (PowerShell).
 ```
 
 ### standards/
@@ -75,13 +89,14 @@ A dedicated **Orchestrator** agent tracks where a project is in this lifecycle, 
 updates its `state.json`, delegates each phase to the right specialist agent, and enforces the
 approval gates in `standards/approval-gates.md`. It does not write code or documents itself.
 
-Specialist roles (defined as Claude agents, not part of this repo) are Product Manager,
-Architect, Frontend, Backend, Security, Code Review, QA, Legal, Documentation, DevOps, and
-Critic. Each one's responsibilities are specified in `prompt.md`.
+The specialist roles are Product Manager, Architect, Frontend, Backend, Security, Code Review,
+QA, Legal, Documentation, DevOps, and Critic. Each one's responsibilities are specified in
+`prompt.md`; each ships as an agent in `claude/agents/` backed by a procedure skill in
+`claude/skills/ak0f/`.
 
 ## Entry point: the `/ak0f-orchestrator` skill
 
-The whole workflow is invoked through one skill,
+The whole workflow is invoked through one skill, installed to
 `~/.claude/skills/ak0f-orchestrator/SKILL.md`. It is the single source of truth for modes,
 routing, and gates; the `ak0f-orchestrator` agent is a thin pointer to it.
 
@@ -108,8 +123,8 @@ secrets, the anti-generic design gate, and critical/high security findings block
 skips, when to reach for it, and a decision guide for picking between them.
 
 The commands work in any repo on the machine. Outside a managed studio tree, `state.json` and
-`docs/` live at the repo root, the footer badge and any CRM sync don't apply, and the repo's
-own conventions beat these defaults.
+`docs/` live at the repo root, the footer badge doesn't apply, and the repo's own conventions
+beat these defaults.
 
 ## Configuring it for yourself
 
@@ -118,33 +133,33 @@ before first use:
 
 | Placeholder | Replace with | Appears in |
 |---|---|---|
-| `<WORKFLOW_ROOT>` | The absolute path of this repo on the machine running Claude Code | `COMMANDS.md`, and the `~/.claude/` files listed below |
+| `<WORKFLOW_ROOT>` | *Handled for you* — the installer substitutes the path of your clone | `claude/**`, `COMMANDS.md` |
 | `<CLIENTS_DIR>` | Where client projects live, e.g. `clients/` — or delete the concept if every project is standalone | `standards/`, `COMMANDS.md` |
 | `<STUDIO_NAME>`, `<STUDIO_URL>` | Your studio's name and site, only if you enable `standards/attribution.md` | `standards/attribution.md`, `templates/attribution/` |
 | `<DESIGN_SYSTEM_DOC>` | Path to your own `DESIGN.md`, if you have a house design language | `standards/design-standards.md` |
-| `<MOCKUP_KIT>` | Path to your one-page mockup template kit, if you use `/mockup` | `COMMANDS.md` |
+| `<MOCKUP_KIT>` | Path to your one-page mockup template kit, if you use `/mockup` | `COMMANDS.md`, `claude/commands/mockup.md` |
+| `<MEMORY_VAULT>` | Folder for the long-term memory vault, if you use `standards/memory.md` | `standards/memory.md` |
 
 Anything you don't use, delete. A standard nobody follows is worse than a missing one.
+[`INSTALL.md`](INSTALL.md#configure-it) walks through the ones that matter on day one.
 
-## What lives outside this repo
+## How the two layers fit together
 
-The workflow splits configuration into two layers, kept deliberately separate so a new agent
-or service does not require rewriting everything else:
+The workflow splits configuration into layers, kept deliberately separate so a new agent or
+service does not require rewriting everything else:
 
-- **This repository** (`standards/`, `templates/`, `prompt.md`): studio-wide rules and
-  document shapes. Portable, version-controlled, safe to share.
-- **`~/.claude/` on the machine running Claude Code**: the workflow entry point
-  (`~/.claude/skills/ak0f-orchestrator/SKILL.md`), its slash commands
-  (`~/.claude/commands/*.md`), the agent definitions (`~/.claude/agents/ak0f-*.md`), and the
-  reusable skill procedures (`~/.claude/skills/ak0f/`) that implement the roles this repo
-  describes. These are Claude Code configuration, not application code, so they are not
-  committed here.
+- **The process layer** (`standards/`, `templates/`, `prompt.md`): studio-wide rules and
+  document shapes. Read from the clone, at the absolute path the installer baked in. Edit
+  these in place — no reinstall needed, the agents read them fresh every time.
+- **The runnable layer** (`claude/`): the entry-point skill, the procedure skills, the agent
+  definitions, and the slash commands. Copied into `~/.claude/` by the installer. Edit these
+  in the repo and re-run the installer, or edit `~/.claude/` directly and copy back.
 - **Project folders**: each is its own repository with its own `docs/`, `state.json`, and
   `.claude/settings.json`. They consume the standards and templates from this repo but do not
   live in it.
 
-Cloning this repository alone gives you the process definition. To run the workflow, the agent
-and skill files also need to exist under `~/.claude/` on the machine.
+That split is why the workflow runs in any directory on the machine: the agents resolve
+`standards/…` against the clone, not against wherever you happen to be working.
 
 ## Using it
 
@@ -185,10 +200,19 @@ instead of re-running discovery for a button change.
 
 ## Status
 
-The workflow is complete and in use: all specialist skills and agents, the full review loop
-including the Critic stage, live browser testing via MCP, and the standing auto-repo /
-auto-preview-deploy policy. A project can go end to end from Discovery through Production.
-Hardening the orchestrator's routing and self-healing rules from real project usage is
-ongoing rather than a one-time build; see the routing table in `standards/self-healing.md`.
+Complete and in use: all specialist skills and agents, the full review loop including the
+Critic stage, live browser testing via MCP, and the standing auto-repo / auto-preview-deploy
+policy. A project can go end to end from Discovery through Production. Hardening the
+orchestrator's routing and self-healing rules from real usage is ongoing rather than a
+one-time build; see the routing table in `standards/self-healing.md`.
+
+Built against Claude Code on Windows with a Next.js + Tailwind + Netlify default stack. The
+lifecycle, gates, and review loop are stack-agnostic; `standards/infra-defaults.md` and
+`standards/coding-standards.md` are the two files that assume that stack, and both are meant
+to be edited.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Fork it, rename it, strip out the parts you don't want.
 
 For the full specification this summary is based on, read [`prompt.md`](prompt.md).

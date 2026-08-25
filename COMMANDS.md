@@ -326,7 +326,7 @@ exception, under the same 2-fetch budget.
 The commands work in any repo. Three things change:
 
 - `state.json` and `docs/` live at the repo root, not `<CLIENTS_DIR>/<client>/`.
-- No footer attribution badge, no CRM or dashboard sync.
+- No footer attribution badge.
 - **The repo's own conventions win** — its stack, formatting, commit style, folder structure.
   The standards supply the quality bar (anti-generic design, security, review loop, clean
   code), not house style imposed on an existing codebase.
