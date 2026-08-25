@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ak0f.internal/schemas/project-state.schema.json",
+  "title": "Project State",
+  "description": "Machine-readable state for a project (client or internal), stored at <CLIENTS_DIR>/<client>/state.json, or at the repo root for a standalone project. Written and updated by the ak0f-orchestrator agent on every phase transition so a new Claude session can resume without the user re-explaining the project. See prompt.md §9.",
+  "type": "object",
+  "required": ["client", "phase", "completedPhases", "activeTasks", "blockedTasks", "approvals", "risks", "deploymentStatus", "updatedAt"],
+  "properties": {
+    "client": {
+      "type": "string",
+      "description": "Client or project name, matching the project folder name."
+    },
+    "phase": {
+      "type": "string",
+      "description": "Current lifecycle phase, per prompt.md §6.",
+      "enum": [
+        "discovery",
+        "specification",
+        "planning",
+        "initialization",
+        "design",
+        "implementation",
+        "review",
+        "legal",
+        "production"
+      ]
+    },
+    "completedPhases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Phases fully completed, in order."
+    },
+    "activeTasks": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Short descriptions of work currently in progress."
+    },
+    "blockedTasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["description", "blockedBy"],
+        "properties": {
+          "description": { "type": "string" },
+          "blockedBy": { "type": "string", "description": "What's blocking it, and who/what can unblock it." }
+        }
+      }
+    },
+    "approvals": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["type", "approvedAt"],
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "What was approved, e.g. \"prd\", \"roadmap\", \"architecture-change\", \"production-deploy\"."
+          },
+          "approvedAt": { "type": "string", "format": "date-time" },
+          "note": { "type": "string" }
+        }
+      }
+    },
+    "risks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["description"],
+        "properties": {
+          "description": { "type": "string" },
+          "mitigation": { "type": "string" }
+        }
+      }
+    },
+    "deploymentStatus": {
+      "type": "string",
+      "enum": ["not-deployed", "dev", "staging", "production"],
+      "description": "Where the project currently lives."
+    },
+    "architectureDecisions": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "One-line pointers to significant decisions logged in docs/ARCHITECTURE.md's decision log."
+    },
+    "repository": {
+      "type": "object",
+      "description": "The project's GitHub repo, created automatically at Init per standards/infra-defaults.md.",
+      "properties": {
+        "url": { "type": "string" },
+        "private": { "type": "boolean" },
+        "lastPushedAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "hosting": {
+      "type": "object",
+      "description": "Preview site linked to the repo for continuous deploys (not the production hard gate).",
+      "properties": {
+        "previewUrl": { "type": "string" },
+        "productionUrl": { "type": "string", "description": "Only set once the production approval gate has actually been passed." },
+        "lastDeployAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time this file was written."
+    }
+  }
+}
